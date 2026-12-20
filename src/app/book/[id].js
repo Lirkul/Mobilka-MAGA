@@ -8,7 +8,7 @@ import Icon from '../../components/Icon';
 import LibraryStatusModal, { libraryStatusLabels } from '../../components/LibraryStatusModal';
 import ChapterPickerModal from '../../components/ChapterPickerModal';
 import useAsyncResource from '../../hooks/useAsyncResource';
-import { getBookById, getChapters, getComments, getSeriesById, setLibraryStatus } from '../../services/mockApi';
+import { getBookById, getComments, getSeriesById, setLibraryStatus } from '../../services/mockApi';
 import { getAuthorAvatar, getBookCover } from '../../data/imageSources';
 import { colors, layout } from '../../theme';
 import MotionSurface from '../../components/MotionSurface';
@@ -22,12 +22,11 @@ export default function BookScreen() {
   const id = Array.isArray(routeId) ? routeId[0] : routeId;
   const loader = useCallback(async () => {
     const book = await getBookById(id);
-    const [comments, chapters, series] = await Promise.all([
+    const [comments, series] = await Promise.all([
       getComments(id),
-      getChapters(id),
       book.seriesId ? getSeriesById(book.seriesId) : Promise.resolve(null),
     ]);
-    return { book, comments, chapters, series };
+    return { book, comments, chapters: book.chapters, series };
   }, [id]);
   const { data, loading, error, reload } = useAsyncResource(loader);
   const [statusVisible, setStatusVisible] = useState(false);

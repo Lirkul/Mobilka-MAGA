@@ -65,10 +65,11 @@ async function main() {
     step('book to reader and next chapter');
     await button('ЧИТАТЬ').click();
     await expect(page).toHaveURL(/\/reader\/book_001/);
-    await expect(visibleText(firstChapter.title)).toBeVisible();
-    await expect(page.getByText(firstChapter.text.split('\n\n')[0], { exact: false }).filter({ visible: true })).toBeVisible();
+    // Adjacent page previews repeat the chapter outside the active viewport.
+    await expect(page.getByTestId('reader-scroll').getByText(firstChapter.title, { exact: true })).toBeVisible();
+    await expect(page.getByTestId('reader-scroll').getByText(firstChapter.text.split('\n\n')[0], { exact: false })).toBeVisible();
     await button('Следующая глава').click();
-    await expect(visibleText(secondChapter.title)).toBeVisible();
+    await expect(page.getByTestId('reader-scroll').getByText(secondChapter.title, { exact: true })).toBeVisible();
     await screenshot('reader-mobile');
     await back();
     await expect(button('ПРОДОЛЖИТЬ ЧТЕНИЕ')).toBeVisible();

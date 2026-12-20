@@ -1,17 +1,18 @@
 {
   "expo": {
-    "name": "author-today-clone",
+    "name": "Author.Today V1",
     "slug": "author-today-clone",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "author-today-clone",
+    "scheme": "author-today-v1",
     "backgroundColor": "#151515",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "ru.bespalko.authortoday.v1",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -40,10 +40,13 @@ async function waitForAllReadingProgress() {
 }
 
 export class MockApiError extends Error {
-  constructor(message = 'Не удалось загрузить данные', status = 503, code = 'server') {
+  constructor(message = 'Не удалось загрузить данные', status = 503, code = undefined) {
     super(message);
-    this.name = 'MockApiError'; this.status = status; this.code = code;
+    this.name = 'MockApiError'; this.status = status;
+    this.code = code ?? ({ 400: 'invalid_request', 403: 'payment_required', 404: 'not_found' }[status] || 'server');
   }
+
+  toJSON() { return { status: this.status, code: this.code, message: this.message }; }
 }
 
 async function response(dataFn, local = false) {
@@ -66,6 +69,31 @@ const requireAuthor = (id) => {
   return author;
 };
 const bookChapters = (bookId) => chapters.filter(chapter => chapter.bookId === bookId);
+const chapterSummary = ({ text, ...chapter }) => ({ ...chapter, textLength: text.length });
+function requireChapterAccess(book, chapter, state) {
+  if (!chapter.isFree && book.access !== 'free' && !state.purchasedBookIds.includes(book.id)) {
+    throw new MockApiError('Платная глава недоступна', 403);
+  }
+}
+
+function validateFilters(filters) {
+  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) throw new MockApiError('Фильтры должны быть объектом', 400);
+  for (const field of ['genres', 'excludedGenres', 'tags']) {
+    const values = filters[field];
+    if (values !== undefined && (!Array.isArray(values) || values.some(value => typeof value !== 'string' || !value.trim()))) {
+      throw new MockApiError(`Параметр ${field} должен быть массивом непустых строк`, 400);
+    }
+  }
+  for (const field of ['format', 'sort', 'status', 'form', 'seriesStatus', 'seriesOrder', 'download', 'access', 'read', 'aiAssisted']) {
+    const value = filters[field];
+    const options = filterOptions[field === 'format' ? 'formats' : field];
+    if (value !== undefined && !options.some(option => option.value === value)) throw new MockApiError(`Недопустимое значение ${field}`, 400);
+  }
+  for (const field of ['publishedWithinDays', 'updatedWithinDays']) {
+    const value = filters[field];
+    if (value !== undefined && value !== null && (!Number.isInteger(value) || value < 0)) throw new MockApiError(`Параметр ${field} должен быть целым числом от 0`, 400);
+  }
+}
 const enrichProgress = (bookId, progress) => progress ? {
   ...progress,
   // percent remains the persisted position within chapterId for legacy saves.
@@ -96,6 +124,7 @@ export const mockApiControl = {
 export async function getBooks(filters = {}) {
   await waitForAllReadingProgress();
   return response((state) => {
+    validateFilters(filters);
     // Text search deliberately cannot leak into discovery.
     const appliedFilters = { ...defaultFilters, ...filters, search: '' };
     const matches = state.settings.emptyResults ? [] : filterBooks(books, appliedFilters, { authors, libraryStatuses: state.libraryStatuses });
@@ -119,7 +148,14 @@ export async function searchAll(query) {
 // Book metadata and all bundled teaching chapters are available offline.
 export async function getBookById(id) {
   await waitForReadingProgress(id);
-  return response((state) => enrich(requireBook(id), state), true);
+  return response((state) => {
+    const book = requireBook(id);
+    return {
+      ...enrich(book, state),
+      authors: book.authorIds.map(authorId => { const author = requireAuthor(authorId); return { id: author.id, name: author.name }; }),
+      chapters: bookChapters(id).map(chapterSummary),
+    };
+  }, true);
 }
 export async function getAuthorById(id) {
   await waitForAllReadingProgress();
@@ -146,14 +182,15 @@ export async function getPostById(id) {
   });
 }
 export async function getChapters(bookId) {
-  return response(() => { requireBook(bookId); return bookChapters(bookId).map(({ text, ...item }) => ({ ...item, textLength: text.length })); }, true);
+  return response(() => { requireBook(bookId); return bookChapters(bookId).map(chapterSummary); }, true);
 }
 export async function getChapter(bookId, chapterId) {
-  return response(() => {
+  return response((state) => {
     const book = requireBook(bookId);
     const chapter = chapters.find((c) => c.id === chapterId && c.bookId === bookId);
     if (!chapter) throw new MockApiError('Глава не найдена', 404);
-    return { ...chapter, requiresPayment: !chapter.isFree && book.access !== 'free', titleOfBook: book.title };
+    requireChapterAccess(book, chapter, state);
+    return { ...chapter, requiresPayment: false, titleOfBook: book.title };
   }, true);
 }
 export async function getComments(bookId) { return response(() => { requireBook(bookId); return comments.filter((c) => c.bookId === bookId); }, true); }
@@ -183,11 +220,11 @@ export async function getLibraryPage(options = {}) {
   }, true);
 }
 export async function saveReadingProgress(bookId, chapterId, percent) {
-  return enqueueReadingProgress(bookId, () => response(async () => {
+  return enqueueReadingProgress(bookId, () => response(async (state) => {
     const book = requireBook(bookId);
     const chapter = chapters.find((c) => c.bookId === bookId && c.id === chapterId);
     if (!chapter) throw new MockApiError('Глава не найдена', 404);
-    if (!chapter.isFree && book.access !== 'free') throw new MockApiError('Платная глава недоступна', 403);
+    requireChapterAccess(book, chapter, state);
     if (!Number.isFinite(percent) || percent < 0 || percent > 100) throw new MockApiError('Прогресс должен быть от 0 до 100', 400);
     const now = new Date().toISOString();
     const progress = { bookId, chapterId, percent, lastReadAt: now, updatedAt: now };

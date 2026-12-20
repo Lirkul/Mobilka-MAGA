@@ -56,12 +56,22 @@ test('API возвращает текст именно запрошенной к
     const list = await getChapters(book.id);
     assert.equal(list.length, 6);
     for (const item of list) {
-      const chapter = await getChapter(book.id, item.id);
       const source = chapters.find((entry) => entry.id === item.id);
+      if (!source.isFree && book.access !== 'free') {
+        await assert.rejects(() => getChapter(book.id, item.id), error => {
+          assert.equal(error.status, 403);
+          assert.equal(error.code, 'payment_required');
+          assert.ok(!JSON.stringify(error).includes(source.text));
+          assert.ok(!('text' in error));
+          return true;
+        });
+        continue;
+      }
+      const chapter = await getChapter(book.id, item.id);
       assert.equal(chapter.bookId, book.id);
       assert.equal(chapter.title, source.title);
       assert.equal(chapter.text, source.text);
-      assert.equal(chapter.requiresPayment, !source.isFree && book.access !== 'free');
+      assert.equal(chapter.requiresPayment, false);
     }
   }
   await assert.rejects(() => getChapter('book_001', 'book_002_ch_01'), { status: 404 });

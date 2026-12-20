@@ -8,7 +8,7 @@ import ScreenFrame from '../../components/ScreenFrame';
 import ReaderSettingsModal from '../../components/ReaderSettingsModal';
 import ReaderLoading from '../../components/ReaderLoading';
 import useAsyncResource from '../../hooks/useAsyncResource';
-import { getBookById, getChapter, getChapters, getReadingProgress, getSettings, updateSettings, saveReadingProgress } from '../../services/mockApi';
+import { getBookById, getChapter, getReadingProgress, getSettings, updateSettings, saveReadingProgress } from '../../services/mockApi';
 import { colors } from '../../theme';
 import Icon from '../../components/Icon';
 import NavigationMenu from '../../components/NavigationMenu';
@@ -18,13 +18,23 @@ import { defaultReaderSettings, readerPalette } from '../../data/readerOptions';
 import { getBookPercent } from '../../utils/bookProgress';
 import ReaderViewport from '../../components/ReaderViewport';
 
+async function loadReaderChapter(bookId, chapterId, chapters) {
+  try { return await getChapter(bookId, chapterId); }
+  catch (error) {
+    const summary = chapters.find(chapter => chapter.id === chapterId);
+    if (error.status !== 403 || !summary) throw error;
+    // Keep the existing paywall using metadata only; a denied API call has no text.
+    return { ...summary, requiresPayment: true };
+  }
+}
+
 export default function ReaderScreen() {
   const { id: routeId, chapterId: routeChapter } = useLocalSearchParams();
   const id = Array.isArray(routeId) ? routeId[0] : routeId;
   const chapterId = Array.isArray(routeChapter) ? routeChapter[0] : routeChapter;
   const loader = useCallback(async () => {
-    const [book, chapters, progress, settings] = await Promise.all([getBookById(id), getChapters(id), getReadingProgress(id), getSettings()]);
-    return { book, chapters, progress, settings };
+    const [book, progress, settings] = await Promise.all([getBookById(id), getReadingProgress(id), getSettings()]);
+    return { book, chapters: book.chapters, progress, settings };
   }, [id]);
   const { data, loading, error, reload } = useAsyncResource(loader);
   if (loading) return <ScreenFrame title="Чтение" lightHeader headerHidden><StatusBar style="dark" /><ReaderLoading /></ScreenFrame>;
@@ -165,7 +175,7 @@ function ReaderContent({ book, chapters, progress, requestedChapterId, preferenc
 }
 
 function ReaderChapter({ book, chapters, chapterId, initialPercent, onProgress, preferences, onPreferences, controlsVisible, onToggleControls, onInteractionStart, onShowControls, onChapterBoundary, onContents, chapterNumber }) {
-  const loader = useCallback(() => getChapter(book.id, chapterId), [book.id, chapterId]);
+  const loader = useCallback(() => loadReaderChapter(book.id, chapterId, chapters), [book.id, chapterId, chapters]);
   const { data: chapter, loading, error, reload } = useAsyncResource(loader);
   const viewport = useRef(null);
   const viewportHeight = useRef(0);
@@ -180,12 +190,12 @@ function ReaderChapter({ book, chapters, chapterId, initialPercent, onProgress, 
   const nextChapterId = chapters[chapterNumber]?.id;
   useEffect(() => {
     let active = true;
-    const load = id => id ? getChapter(book.id, id).catch(() => null) : Promise.resolve(null);
+    const load = id => id ? loadReaderChapter(book.id, id, chapters).catch(() => null) : Promise.resolve(null);
     Promise.all([load(previousChapterId), load(nextChapterId)]).then(([previous, next]) => {
       if (active) setNeighbors({ previous, next });
     });
     return () => { active = false; };
-  }, [book.id, previousChapterId, nextChapterId]);
+  }, [book.id, previousChapterId, nextChapterId, chapters]);
   const palette = readerPalette(preferences.theme);
   const textColor = { color: palette.ink };
   const fontFamily = preferences.font === 'serif' ? (Platform.OS === 'android' ? 'serif' : 'Georgia')
