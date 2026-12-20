@@ -4,6 +4,15 @@ import Text from './AppText';
 import FilterChips from './FilterChips';
 import { colors } from '../theme';
 
+function bookNoun(count) {
+  const lastTwo = count % 100;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'книг';
+  const last = count % 10;
+  if (last === 1) return 'книгу';
+  if (last >= 2 && last <= 4) return 'книги';
+  return 'книг';
+}
+
 // Native vector illustration: no screenshot or cropped reference asset.
 export default function EmptyState({ items, suggestion, onRemove, onEdit, onReset }) {
   const description = suggestion
@@ -13,8 +22,6 @@ export default function EmptyState({ items, suggestion, onRemove, onEdit, onRese
     ? 'Убрать аудиоформат'
     : `Убрать «${suggestion?.filter.label}»`;
   const count = suggestion?.count;
-  const noun = new Intl.PluralRules('ru').select(count);
-  const books = { one: 'книгу', few: 'книги', many: 'книг', other: 'книги' }[noun];
   return <View testID="empty-state" style={styles.container}>
     <View style={styles.art}>
       <Svg width={126} height={120} viewBox="0 0 240 230" aria-hidden>
@@ -35,7 +42,7 @@ export default function EmptyState({ items, suggestion, onRemove, onEdit, onRese
     <Text style={styles.message}>{description}</Text>
     {!!items.length && <FilterChips items={items} removable onPress={onRemove} />}
     {!!suggestion && <Pressable accessibilityRole="button" onPress={() => onRemove(suggestion.filter)} style={[styles.action, styles.primary]}>
-      <Text style={styles.actionLabel}>{`${adjustment} и показать ${count} ${books}`}</Text>
+      <Text style={styles.actionLabel}>{`${adjustment} и показать ${count} ${bookNoun(count)}`}</Text>
     </Pressable>}
     <View style={styles.actions}>
       <Pressable accessibilityRole="button" onPress={onEdit} style={styles.action}><Text style={styles.actionLabel}>Изменить фильтры</Text></Pressable>
