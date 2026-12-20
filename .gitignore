@@ -12,6 +12,9 @@ expo-env.d.ts
 # Native
 .kotlin/
 *.orig.*
+*.apk
+*.aab
+*.keystore
 *.jks
 *.p8
 *.p12
@@ -25,6 +28,8 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+debug.log
+/.vscode/
 
 # macOS
 .DS_Store
@@ -32,6 +37,10 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+.env.*
+!.env.example
+/credentials.json
 
 # typescript
 *.tsbuildinfo
@@ -43,5 +52,14 @@ yarn-error.*
 # Local video reference (excluded from publication)
 /reference/video/ДЗ1.mp4
 
-# Local documentation (excluded from publication)
-/docs/
+# Local coursework and defense media
+/docs/*
+!/docs/final/
+/docs/final/*
+!/docs/final/defense.md
+!/docs/dz3/
+/docs/dz3/*
+!/docs/dz3/openapi.yaml
+!/docs/dz3/openapi-full.yaml
+!/docs/dz3/check-contract.cjs
+!/docs/dz3/README.md

@@ -11,6 +11,7 @@ import { filterBooks, normalizeText } from '../utils/filterBooks.js';
 import { getPreferenceScore } from '../utils/preferenceScore.js';
 import { getLibraryView } from '../utils/libraryView.js';
 import { getBookPercent } from '../utils/bookProgress.js';
+import { activeFilters, removeFilter } from '../utils/searchFilters.js';
 import { readAppState, updateAppState, resetAppState } from './appState.js';
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -78,6 +79,7 @@ function requireChapterAccess(book, chapter, state) {
 
 function validateFilters(filters) {
   if (!filters || typeof filters !== 'object' || Array.isArray(filters)) throw new MockApiError('Фильтры должны быть объектом', 400);
+  if (filters.search !== undefined && typeof filters.search !== 'string') throw new MockApiError('Поисковый запрос должен быть строкой', 400);
   for (const field of ['genres', 'excludedGenres', 'tags']) {
     const values = filters[field];
     if (values !== undefined && (!Array.isArray(values) || values.some(value => typeof value !== 'string' || !value.trim()))) {
@@ -125,11 +127,35 @@ export async function getBooks(filters = {}) {
   await waitForAllReadingProgress();
   return response((state) => {
     validateFilters(filters);
-    // Text search deliberately cannot leak into discovery.
-    const appliedFilters = { ...defaultFilters, ...filters, search: '' };
-    const matches = state.settings.emptyResults ? [] : filterBooks(books, appliedFilters, { authors, libraryStatuses: state.libraryStatuses });
+    const appliedFilters = { ...defaultFilters, ...filters };
+    const matches = findBooks(appliedFilters, state);
     return { total: matches.length, items: matches.map((book) => enrich(book, state)), appliedFilters };
   });
+}
+
+function findBooks(filters, state, now = new Date()) {
+  return state.settings.emptyResults ? [] : filterBooks(books, filters, {
+    authors, libraryStatuses: state.libraryStatuses, now,
+  });
+}
+
+export async function previewBooks(filters) {
+  const state = await readAppState();
+  return state.settings.offline ? null : findBooks(filters, state).length;
+}
+
+export async function suggestBookFilterRemoval(filters) {
+  const state = await readAppState();
+  if (state.settings.offline || state.settings.emptyResults) return null;
+  const now = new Date();
+  let best = null;
+  for (const filter of activeFilters(filters)) {
+    if (filter.key === 'sort') continue;
+    const next = removeFilter(filters, filter);
+    const count = findBooks(next, state, now).length;
+    if (count > (best?.count ?? 0)) best = { filter, count };
+  }
+  return best;
 }
 
 export async function searchAll(query) {
@@ -138,7 +164,7 @@ export async function searchAll(query) {
     const q = normalizeText(query);
     if (!q || state.settings.emptyResults) return { query, books: [], authors: [], posts: [] };
     return { query,
-      books: filterBooks(books, { search: query }, { authors, libraryStatuses: state.libraryStatuses }).map((book) => enrich(book, state)),
+      books: findBooks({ search: query }, state).map((book) => enrich(book, state)),
       authors: authors.filter((a) => normalizeText(a.name + ' ' + a.bio).includes(q)).map((author) => enrichAuthor(author, state)),
       posts: posts.filter((p) => normalizeText(p.title + ' ' + p.excerpt + ' ' + requireAuthor(p.authorId).name).includes(q)),
     };

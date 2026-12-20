@@ -1,35 +1,20 @@
 import { useCallback, useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '../components/AppText';
 import ScreenFrame from '../components/ScreenFrame';
 import AsyncState from '../components/AsyncState';
 import BookResultItem from '../components/BookResultItem';
-import SearchPanel from '../components/SearchPanel';
 import useAsyncResource from '../hooks/useAsyncResource';
 import { discoverBooks, searchCatalog } from '../services/catalog';
 import AuthorResultItem from '../components/AuthorResultItem';
 import EmptyState from '../components/EmptyState';
-import { normalizeText } from '../utils/filterBooks';
-import { additionalFields, createDefaultFilters, filterFields } from '../data/filters';
+import { createDefaultFilters } from '../data/filters';
+import { activeFilters, decodeFilters, removeFilter } from '../utils/searchFilters';
 import { colors } from '../theme';
 import Icon from '../components/Icon';
 import LibraryStatusModal from '../components/LibraryStatusModal';
-import { setLibraryStatus } from '../services/mockApi';
-
-function decodeFilters(serialized) {
-  const filters = createDefaultFilters();
-  try {
-    const input = JSON.parse(serialized || '{}');
-    if (!input || typeof input !== 'object') return filters;
-    for (const field of [...filterFields, ...additionalFields]) {
-      const allowed = field.options.map((option) => option.value);
-      if (field.multiple && Array.isArray(input[field.key])) filters[field.key] = input[field.key].map((value) => allowed.find((option) => normalizeText(option) === normalizeText(value))).filter(Boolean);
-      else if (allowed.includes(input[field.key])) filters[field.key] = input[field.key];
-    }
-  } catch { /* Invalid links open the unfiltered catalog. */ }
-  return filters;
-}
+import { setLibraryStatus, suggestBookFilterRemoval } from '../services/mockApi';
 
 export default function ResultsScreen() {
   const params = useLocalSearchParams();
@@ -37,11 +22,15 @@ export default function ResultsScreen() {
   const query = typeof params.q === 'string' ? params.q : '';
   const serialized = typeof params.filters === 'string' ? params.filters : '';
   const filters = useMemo(() => decodeFilters(serialized), [serialized]);
-  const [panelVisible, setPanelVisible] = useState(false);
   const [statusBook, setStatusBook] = useState(null);
   const [saving, setSaving] = useState(false);
   const [statusError, setStatusError] = useState('');
-  const loader = useCallback(() => mode === 'search' ? searchCatalog(query) : discoverBooks(filters), [mode, query, filters]);
+  const loader = useCallback(async () => {
+    if (mode === 'search') return searchCatalog(query);
+    const applied = { ...filters, search: query };
+    const results = await discoverBooks(applied);
+    return { ...results, suggestion: results.total === 0 ? await suggestBookFilterRemoval(applied) : null };
+  }, [mode, query, filters]);
   const { data, loading, error, reload } = useAsyncResource(loader);
   const rows = [];
   if (data && !loading && !error) {
@@ -70,10 +59,11 @@ export default function ResultsScreen() {
   }
 
   const total = mode === 'discover' ? data?.total : (data ? data.books.length + data.authors.length + data.posts.length : 0);
-  const activeCount = [...filterFields, ...additionalFields].reduce((count, field) => {
-    const value = filters[field.key]; const initial = createDefaultFilters()[field.key];
-    return count + (Array.isArray(value) ? value.length : value !== initial ? 1 : 0);
-  }, 0);
+  const active = mode === 'discover' ? activeFilters(filters) : [];
+  const chips = [...(query ? [{ key: 'search', label: `«${query}»`, value: query }] : []), ...active];
+  const openSearch = () => router.push({ pathname: '/search', params: { q: query, filters: mode === 'discover' ? serialized : '', edit: '1' } });
+  const apply = (next, q = query) => router.setParams({ mode: 'discover', q, filters: JSON.stringify(next) });
+  const remove = (item) => item.key === 'search' ? apply(filters, '') : apply(removeFilter(filters, item));
   async function changeStatus(status) {
     if (saving) return;
     setSaving(true); setStatusError('');
@@ -82,24 +72,27 @@ export default function ResultsScreen() {
     finally { setSaving(false); }
   }
   return (
-    <ScreenFrame title={mode === 'search' ? 'Результаты поиска' : 'Подбор книг'} catalogHeader onSearch={() => setPanelVisible(true)}>
+    <ScreenFrame title={mode === 'search' ? 'Результаты поиска' : 'Подбор книг'} catalogHeader onSearch={openSearch}>
       {mode === 'search' && <Text accessibilityRole="header" style={styles.searchHeading}>Результаты поиска</Text>}
       <View style={styles.summary}>
-        <Text accessibilityLiveRegion="polite" style={styles.summaryText}>{mode === 'search' ? `Поиск: «${query}»` : `Найдено книг: ${total ?? '…'}`}</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.summaryText}>
+          {mode === 'search' ? `Поиск: «${query}»${data && !loading && !error ? ` · Книг: ${data.books.length}` : ''}` : `Найдено книг: ${!loading && !error ? total ?? '…' : '…'}`}
+        </Text>
         <View style={styles.tools}>
-          <Pressable accessibilityRole="button" accessibilityLabel={mode === 'search' ? 'НОВЫЙ ПОИСК' : 'ФИЛЬТРЫ'} onPress={() => setPanelVisible(true)} style={styles.filters}><Text style={styles.filterText}>{mode === 'search' ? 'НОВЫЙ ПОИСК' : `ФИЛЬТРЫ${activeCount ? ` (${activeCount})` : ''}`}</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Открыть параметры подбора" onPress={() => setPanelVisible(true)} style={styles.round}><Icon name="down" color={colors.accent} size={22} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={mode === 'search' ? 'НОВЫЙ ПОИСК' : 'ФИЛЬТРЫ'} onPress={openSearch} style={styles.filters}><Text style={styles.filterText}>{mode === 'search' ? 'НОВЫЙ ПОИСК' : `ФИЛЬТРЫ${chips.length ? ` (${chips.length})` : ''}`}</Text></Pressable>
           {!error && <Pressable accessibilityRole="button" accessibilityLabel="Обновить результаты" onPress={reload} style={styles.refresh}><Icon name="reset" color={colors.accent} size={18} /></Pressable>}
         </View>
       </View>
       <AsyncState loading={loading} error={error} onRetry={reload} />
-      {!loading && !error && data && (total === 0 ? <EmptyState /> : <FlatList
+      {!loading && !error && data && (total === 0 ? <ScrollView>
+        <EmptyState items={chips} suggestion={data.suggestion} onRemove={remove} onEdit={openSearch}
+          onReset={() => apply(createDefaultFilters(), '')} />
+      </ScrollView> : <FlatList
         data={rows}
         keyExtractor={(row) => row.key}
         renderItem={renderRow}
         contentContainerStyle={styles.list}
       />)}
-      <SearchPanel key={`${mode}:${serialized}:${query}`} visible={panelVisible} initialFilters={filters} initialQuery={query} onClose={() => setPanelVisible(false)} onSearch={(q) => router.setParams({ mode: 'search', q })} onDiscover={(next) => router.setParams({ mode: 'discover', filters: JSON.stringify(next) })} />
       <LibraryStatusModal visible={!!statusBook} status={statusBook?.libraryStatus} saving={saving} error={statusError} onSelect={changeStatus} onClose={() => setStatusBook(null)} />
     </ScreenFrame>
   );
@@ -111,16 +104,11 @@ const styles = StyleSheet.create({
   summaryText: { color: colors.text, fontSize: 14 },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   filters: { flex: 1, borderWidth: 1, borderColor: colors.accent, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  round: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   filterText: { color: colors.accent, fontSize: 14, fontWeight: '500', letterSpacing: 1 },
   refresh: { width: 28, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   list: { paddingBottom: 24 },
   heading: { color: colors.text, fontSize: 16, fontWeight: '700', padding: 16, backgroundColor: colors.card },
-  author: { margin: 8, padding: 12, borderRadius: 12, backgroundColor: colors.segment, flexDirection: 'row', alignItems: 'center', gap: 16 },
-  avatar: { width: 76, height: 76, borderRadius: 38 },
-  authorInfo: { flex: 1, gap: 8 },
   title: { color: colors.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
   secondary: { color: colors.secondary, fontSize: 13, lineHeight: 19 },
   post: { padding: 16, gap: 10, borderBottomWidth: 1, borderColor: colors.divider },
-  empty: { padding: 24, color: colors.secondary, fontSize: 14, lineHeight: 22, textAlign: 'center' },
 });

@@ -28,13 +28,13 @@ async function main() {
     const back = async () => { await button('Назад').click(); };
     const openPanel = async (label) => {
       await button(label).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Поиск и подбор', exact: true })).toBeVisible();
       await expect(button('Искать книги, авторов и посты')).toBeVisible();
     };
     const search = async (query) => {
       await page.getByRole('textbox', { name: 'Поиск книг, авторов и постов' }).fill(query);
       await button('Искать книги, авторов и посты').click();
-      await expect(visibleText(`Поиск: «${query}»`)).toBeVisible();
+      await expect(page.getByText(`Поиск: «${query}»`, { exact: false })).toBeVisible();
     };
     const assertBookIds = async (expected) => {
       await expect.poll(async () => rows().evaluateAll((elements) => elements.map((element) => element.dataset.testid.replace('book-result-', '')).sort())).toEqual([...expected].sort());
@@ -100,18 +100,18 @@ async function main() {
 
     step('AND discovery through UI: two genres, ongoing, free');
     await openPanel('НОВЫЙ ПОИСК');
-    await button('СБРОСИТЬ ВСЁ').click();
-    await button('Жанр: Выбрать').click();
+    await button('Сбросить').click();
+    await button('Раскрыть «Фэнтези»').click();
     await page.getByRole('checkbox', { name: 'Темное фэнтези', exact: true }).click();
+    await button('Раскрыть «Фантастика»').click();
     await page.getByRole('checkbox', { name: 'Боевая фантастика', exact: true }).click();
-    await button('ВЫБРАТЬ').click();
-    await expect(button('Жанр: Темное фэнтези (+1)')).toBeVisible();
+    await expect(button('Убрать фильтр: Темное фэнтези')).toBeVisible();
     await button('Дополнительные фильтры').click();
     await button('Статус: Любой').click();
     await page.getByRole('radio', { name: 'В процессе', exact: true }).click();
     await button('Доступ: Любой').click();
     await page.getByRole('radio', { name: 'Свободный', exact: true }).click();
-    await button('ПОДОБРАТЬ').click();
+    await button('К результатам · 2').click();
     await assertBookIds(['book_001', 'book_019']);
     await screenshot('discovery-two-genres');
 
@@ -136,30 +136,30 @@ async function main() {
 
     step('edit existing filters and reset without a stale results screen');
     await openPanel('ФИЛЬТРЫ');
-    await expect(button('Жанр: Темное фэнтези (+1)')).toBeVisible();
+    await expect(button('Убрать фильтр: Темное фэнтези')).toBeVisible();
     await button('Дополнительные фильтры').click();
     await expect(button('Статус: В процессе')).toBeVisible();
     await expect(button('Доступ: Свободный')).toBeVisible();
     await button('Статус: В процессе').click();
     await page.getByRole('radio', { name: 'Завершено', exact: true }).click();
-    await button('ПОДОБРАТЬ').click();
+    await button('К результатам · 0').click();
     await assertBookIds([]);
-    await expect(visibleText('К сожалению, по вашему запросу ничего не найдено')).toBeVisible();
+    await expect(visibleText('Книги не найдены')).toBeVisible();
     await openPanel('ФИЛЬТРЫ');
-    await button('СБРОСИТЬ ВСЁ').click();
+    await button('Сбросить').click();
     await expect(page.getByRole('textbox')).toHaveValue('');
-    await expect(button('Жанр: Выбрать')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Жанры', exact: true })).toBeVisible();
     await search('нет-такой-книги');
-    await expect(visibleText('К сожалению, по вашему запросу ничего не найдено')).toBeVisible();
+    await expect(visibleText('Книги не найдены')).toBeVisible();
 
-    step('small mobile, Escape, and desktop');
-    await back();
+    step('small mobile and desktop');
+    await page.goto(process.env.EXPO_WEB_URL || 'http://localhost:8081');
     await expect(visibleText('Популярное')).toBeVisible();
     await page.setViewportSize({ width: 320, height: 568 });
     await openPanel('Открыть поиск и подбор книг');
     await screenshot('search-small');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await back();
+    await expect(visibleText('Популярное')).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await screenshot('home-desktop');
     expect(errors).toEqual([]);

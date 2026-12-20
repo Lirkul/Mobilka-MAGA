@@ -8,14 +8,12 @@ import { useState } from 'react';
 import NavigationMenu from './NavigationMenu';
 import UserMenu from './UserMenu';
 import AppHeader from './AppHeader';
-import SearchPanel from './SearchPanel';
 
 export default function ScreenFrame({ title, children, scroll = false, headerActions = null, headerTitle = null, accentBack = false, catalogHeader = false, onSearch = null, lightHeader = false, headerHidden = false, overlayHeader = false }) {
   const [menu, setMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  const [searchVisible, setSearchVisible] = useState(false);
   const goBack = () => { if (router.canGoBack()) router.back(); else router.replace('/'); };
-  const header = !headerHidden && (catalogHeader ? <AppHeader onBack={goBack} onSearch={onSearch || (() => setSearchVisible(true))} /> : <View style={[styles.bar, lightHeader && styles.lightBar]}>
+  const header = !headerHidden && (catalogHeader ? <AppHeader onBack={goBack} onSearch={onSearch || (() => router.push('/search'))} /> : <View style={[styles.bar, lightHeader && styles.lightBar]}>
     <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={goBack} style={styles.back}><Icon name="left" color={accentBack ? colors.accent : colors.secondary} /></Pressable>
     {headerTitle || <Text accessibilityRole="header" style={[styles.title, lightHeader && styles.lightTitle]} numberOfLines={1}>{title}</Text>}
     {headerActions || <>
@@ -34,7 +32,6 @@ export default function ScreenFrame({ title, children, scroll = false, headerAct
       </SafeAreaView>
       <NavigationMenu visible={menu} onClose={() => setMenu(false)} />
       <UserMenu visible={userMenu} onClose={() => setUserMenu(false)} />
-      {catalogHeader && <SearchPanel visible={searchVisible} onClose={() => setSearchVisible(false)} onSearch={(q) => router.push({ pathname: '/results', params: { mode: 'search', q } })} onDiscover={(filters) => router.push({ pathname: '/results', params: { mode: 'discover', filters: JSON.stringify(filters) } })} />}
     </View>
   );
 }

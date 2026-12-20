@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppHeader from '../components/AppHeader';
 import BookSection from '../components/BookSection';
 import ReadingReminder from '../components/ReadingReminder';
-import SearchPanel from '../components/SearchPanel';
 import FavoriteGenres from '../components/FavoriteGenres';
 import AsyncState from '../components/AsyncState';
 import useAsyncResource from '../hooks/useAsyncResource';
@@ -15,7 +14,6 @@ import { getFavoriteGenres, setFavoriteGenres } from '../services/mockApi';
 import { colors, layout } from '../theme';
 
 export default function HomeScreen() {
-  const [searchVisible, setSearchVisible] = useState(false);
   const { tab } = useLocalSearchParams();
   const activeTab = tab === 'preferences' ? 'preferences' : 'all';
   const [saving, setSaving] = useState(false);
@@ -54,7 +52,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.root}>
       <View style={styles.screen}>
-        <AppHeader onSearch={() => setSearchVisible(true)} />
+        <AppHeader onSearch={() => router.push('/search')} />
         <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.body}>
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <View accessibilityRole="tablist" style={styles.tabs}>
@@ -68,7 +66,6 @@ export default function HomeScreen() {
           </ScrollView>
         </SafeAreaView>
       </View>
-      <SearchPanel visible={searchVisible} onClose={() => setSearchVisible(false)} onSearch={(q) => router.push({ pathname: '/results', params: { mode: 'search', q } })} onDiscover={(filters) => router.push({ pathname: '/results', params: { mode: 'discover', filters: JSON.stringify(filters) } })} />
     </View>
   );
 }

@@ -169,7 +169,7 @@ function ReaderContent({ book, chapters, progress, requestedChapterId, preferenc
           <Text style={styles.navigationLabel}>Следующая глава</Text><Icon name="right" color={colors.accent} size={16} />
         </Pressable>
       </View>}
-      <ChapterPickerModal visible={chaptersVisible} chapters={chapters} selectedId={chapterId} onSelect={chooseChapter} onClose={() => setChaptersVisible(false)} />
+      <ChapterPickerModal visible={chaptersVisible} book={book} chapters={chapters} selectedId={chapterId} onSelect={chooseChapter} onClose={() => setChaptersVisible(false)} />
     </View>
   );
 }

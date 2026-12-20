@@ -7,6 +7,7 @@ import ScreenFrame from '../../components/ScreenFrame';
 import Icon from '../../components/Icon';
 import LibraryStatusModal, { libraryStatusLabels } from '../../components/LibraryStatusModal';
 import ChapterPickerModal from '../../components/ChapterPickerModal';
+import BookAccess from '../../components/BookAccess';
 import useAsyncResource from '../../hooks/useAsyncResource';
 import { getBookById, getComments, getSeriesById, setLibraryStatus } from '../../services/mockApi';
 import { getAuthorAvatar, getBookCover } from '../../data/imageSources';
@@ -87,7 +88,6 @@ export default function BookScreen() {
               </View>
               <View style={styles.metadata}>
                 <Text style={styles.age}>{book.ageRating}</Text>
-                <Text style={styles.access}>{book.access === 'free' ? 'Свободный доступ' : book.access === 'paid' ? `${book.priceRub} ₽` : 'Подписка на серию'}</Text>
               </View>
               <Text style={styles.genres}>{formLabels[book.form] || 'Произведение'} / {book.genres.join(', ')}</Text>
               <Text style={styles.secondary}>{(book.textLength || 0).toLocaleString('ru-RU')} зн.</Text>
@@ -103,11 +103,14 @@ export default function BookScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.readRow}>
-          {book.access !== 'free' && <Pressable accessibilityRole="button" accessibilityLabel="Условия покупки книги" onPress={() => setDetails('purchase')} style={[styles.readButton, styles.buyButton]}><Text style={styles.readLabel}>КУПИТЬ ЗА {book.priceRub || data.series?.subscriptionPrice || 0} ₽</Text></Pressable>}
-          <Pressable onPress={() => openReader(null)} accessibilityRole="button" style={[styles.readButton, styles.readFlex]}>
-            <Text style={styles.readLabel}>{book.readingProgress?.chapterId ? 'ПРОДОЛЖИТЬ ЧТЕНИЕ' : 'ЧИТАТЬ'}</Text>
-          </Pressable>
+          <View style={styles.readAccess}>
+            <BookAccess book={book} chapters={data.chapters} />
+            <Pressable onPress={() => openReader(null)} accessibilityRole="button" style={styles.readButton}>
+              <Text style={styles.readLabel}>{book.readingProgress?.chapterId ? 'ПРОДОЛЖИТЬ ЧТЕНИЕ'
+                : book.access === 'free' || book.isPurchased ? 'ЧИТАТЬ' : 'ЧИТАТЬ БЕСПЛАТНЫЙ ФРАГМЕНТ'}</Text>
+            </Pressable>
+            {book.access !== 'free' && !book.isPurchased && <Pressable accessibilityRole="button" accessibilityLabel="Условия покупки книги"
+              onPress={() => setDetails('purchase')} style={styles.closeDetails}><Text style={styles.link}>Условия покупки</Text></Pressable>}
           </View>
           {data.series && <Pressable accessibilityRole="button" accessibilityLabel="Открыть книжный цикл" onPress={() => router.push({ pathname: '/series/[id]', params: { id: data.series.id } })} style={styles.cycleButton}><Icon name="library" color={colors.accent} size={22} /><Text style={styles.libraryLabel}>ЦИКЛ «{data.series.title}»</Text></Pressable>}
           <View style={styles.bookActions}>
@@ -154,7 +157,7 @@ export default function BookScreen() {
         </ScrollView>
       )}
       <LibraryStatusModal visible={statusVisible} status={book?.libraryStatus} saving={saving} error={statusError} onSelect={selectStatus} onClose={() => setStatusVisible(false)} />
-      <ChapterPickerModal visible={chaptersVisible} chapters={data?.chapters || []} selectedId={book?.readingProgress?.chapterId} onSelect={openReader} onClose={() => setChaptersVisible(false)} />
+      {!!book && <ChapterPickerModal visible={chaptersVisible} book={book} chapters={data.chapters} selectedId={book.readingProgress?.chapterId} onSelect={openReader} onClose={() => setChaptersVisible(false)} />}
       <Modal transparent visible={!!details} animationType="fade" onRequestClose={() => setDetails(null)}><View style={styles.detailsOverlay}>
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть сведения о книге" onPress={() => setDetails(null)} style={StyleSheet.absoluteFill} />
         <MotionSurface motion="dialog" visible={!!details} style={styles.detailsPanel}>
@@ -162,7 +165,10 @@ export default function BookScreen() {
           {details === 'stats' && book && <><Text style={styles.description}>Объём: {book.textLength.toLocaleString('ru-RU')} зн.</Text><Text style={styles.description}>Просмотров: {book.stats.views.toLocaleString('ru-RU')}</Text><Text style={styles.description}>В библиотеке: {book.stats.libraryCount.toLocaleString('ru-RU')}</Text><Text style={styles.description}>Глав: {data.chapters.length}</Text></>}
           {details === 'awards' && <Text style={styles.description}>Наград пока нет.</Text>}
           {details === 'reviews' && <Text style={styles.description}>Рецензий пока нет.</Text>}
-          {details === 'purchase' && book && <Text style={styles.description}>Доступен бесплатный фрагмент: {book.freeChapters} главы. Покупка в демонстрационном каталоге недоступна.</Text>}
+          {details === 'purchase' && book && <BookAccess book={book} chapters={data.chapters} onRead={(chapterId) => {
+            setDetails(null);
+            openReader(chapterId);
+          }} />}
           {details === 'menu' && <><Pressable accessibilityRole="button" onPress={() => setDetails('stats')} style={styles.detailRow}><Text style={styles.link}>Статистика</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setDetails('reviews')} style={styles.detailRow}><Text style={styles.link}>Рецензии</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setDetails('awards')} style={styles.detailRow}><Text style={styles.link}>Награды</Text></Pressable></>}
           <Pressable accessibilityRole="button" onPress={() => setDetails(null)} style={styles.closeDetails}><Text style={styles.link}>ЗАКРЫТЬ</Text></Pressable>
         </MotionSurface>
@@ -184,7 +190,6 @@ const styles = StyleSheet.create({
   statusText: { color: colors.accent, fontSize: 12 },
   metadata: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   age: { color: '#dc6c6f', fontSize: 12, borderColor: '#dc6c6f', borderWidth: 1, borderRadius: 8, paddingHorizontal: 4, paddingVertical: 1 },
-  access: { color: colors.secondary, fontSize: 12 },
   genres: { color: colors.accent, fontSize: 13, lineHeight: 19 },
   statistics: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.divider, marginBottom: 12 },
   statistic: { flex: 1, alignItems: 'center', paddingVertical: 10, gap: 3 },
@@ -192,8 +197,9 @@ const styles = StyleSheet.create({
   statisticLabel: { color: colors.text, fontSize: 13 },
   heart: { color: '#ef715c', fontSize: 24 },
   commentNumber: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 29 },
-  readButton: { backgroundColor: colors.accent, minHeight: 49, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  readRow: { flexDirection: 'row', gap: 12 }, readFlex: { flex: 1 }, buyButton: { flex: 1, backgroundColor: '#7fba4c', paddingHorizontal: 6 }, cycleButton: { flexDirection: 'row', minHeight: 46, borderWidth: 1, borderColor: colors.accent, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 },
+  readAccess: { backgroundColor: colors.card, padding: 12, borderRadius: 12, gap: 10, marginBottom: 12 },
+  readButton: { backgroundColor: colors.accent, minHeight: 49, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  cycleButton: { flexDirection: 'row', minHeight: 46, borderWidth: 1, borderColor: colors.accent, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 },
   readLabel: { color: colors.text, fontWeight: '700', fontSize: 14, letterSpacing: 0.5 },
   bookActions: { flexDirection: 'row', gap: 6 },
   squareAction: { width: 44, minHeight: 48, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },

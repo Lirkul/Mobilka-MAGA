@@ -75,11 +75,12 @@ async function main() {
     await expect(card()).toHaveCount(0);
     await expect(page.getByText('Популярное', { exact: true })).toBeVisible();
     await button('Открыть поиск и подбор книг').click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(button('Жанр: Выбрать')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Поиск и подбор', exact: true })).toBeVisible();
+    await expect(button('Добавить жанр: Фэнтези')).toBeVisible();
     await page.getByRole('textbox', { name: 'Поиск книг, авторов и постов' }).fill('Город под чёрным солнцем');
     await button('Искать книги, авторов и посты').click();
     await expect(page.getByTestId('book-result-book_001')).toBeVisible();
+    await button('Назад').click();
     await button('Назад').click();
     await tab('Предпочтения').click();
     await expect(genre('Детектив')).toBeChecked();

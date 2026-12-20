@@ -1,0 +1,1351 @@
+# OpenAPI 3.0.3. Примеры получены из существующих мок-данных проекта.
+openapi: 3.0.3
+info:
+  title: 'Author.Today — ДЗ3: клиент-серверное взаимодействие'
+  version: 2.0.0
+  description: Пять операций учебного мок-API для каталога, библиотеки и чтения.
+tags:
+  - name: Каталог
+  - name: Библиотека
+  - name: Чтение
+paths:
+  /books:
+    get:
+      operationId: getBooks
+      tags:
+        - Каталог
+      summary: Подобрать книги по всем выбранным условиям
+      description: >-
+        Пользователь переходит к результатам с экрана «Поиск и подбор». Клиент вызывает getBooks(filters). Между
+        фильтрами и внутри genres/tags — AND; excludedGenres — NOT. not_interested скрывается. Пустая выдача — 200 с
+        total=0 и items=[]. Пагинации в текущем каталоге из 20 книг нет. Поиск книг можно сочетать с фильтрами.
+        Поиск авторов и постов выполняет searchAll вне этих пяти операций. GET не имеет тела запроса.
+      x-request-example:
+        method: GET
+        path: /books
+        query:
+          genres:
+            - Темное фэнтези
+            - Боевая фантастика
+          status: ongoing
+          access: free
+      parameters:
+        - name: search
+          in: query
+          description: Часть названия, имени автора, аннотации, жанра или тега. Регистр и е/ё не различаются.
+          schema:
+            type: string
+            default: ''
+          example: Протокол
+        - name: genres
+          in: query
+          required: false
+          description: >-
+            Все выбранные жанры должны совпасть (AND). Родительский жанр включает потомков. Регистр и е/ё не
+            различаются. Неизвестный непустой жанр даёт пустую выдачу.
+          schema:
+            type: array
+            items:
+              type: string
+              minLength: 1
+          example:
+            - Темное фэнтези
+            - Боевая фантастика
+          style: form
+          explode: true
+        - name: excludedGenres
+          in: query
+          required: false
+          description: 'NOT: совпадение хотя бы с одним исключённым жанром (включая потомков) исключает книгу.'
+          schema:
+            type: array
+            items:
+              type: string
+              minLength: 1
+          example:
+            - Киберпанк
+          style: form
+          explode: true
+        - name: tags
+          in: query
+          required: false
+          description: Все выбранные теги должны присутствовать (AND).
+          schema:
+            type: array
+            items:
+              type: string
+              minLength: 1
+          example:
+            - магия
+          style: form
+          explode: true
+        - name: format
+          in: query
+          required: false
+          description: Один формат. any означает отсутствие ограничения, а не требование двух форматов.
+          schema:
+            type: string
+            enum:
+              - any
+              - ebook
+              - audio
+            default: any
+        - name: status
+          in: query
+          required: false
+          description: Статус произведения; не статус книги в личной библиотеке.
+          schema:
+            type: string
+            enum:
+              - any
+              - ongoing
+              - completed
+            default: any
+          example: ongoing
+        - name: access
+          in: query
+          required: false
+          description: paid включает paid и series_subscription; free допускает только свободный доступ.
+          schema:
+            type: string
+            enum:
+              - any
+              - paid
+              - free
+            default: any
+          example: free
+        - name: sort
+          in: query
+          required: false
+          description: Сортировка по убыванию показателя; равные значения упорядочиваются по ID.
+          schema:
+            type: string
+            enum:
+              - popularity
+              - newest
+              - likes
+              - views
+              - comments
+              - trending
+            default: popularity
+        - name: form
+          in: query
+          required: false
+          description: Литературная форма.
+          schema:
+            type: string
+            enum:
+              - any
+              - novel
+              - novella
+              - story
+            default: any
+        - name: seriesStatus
+          in: query
+          required: false
+          description: Состояние цикла либо отдельное произведение.
+          schema:
+            type: string
+            enum:
+              - any
+              - standalone
+              - completed
+              - ongoing
+            default: any
+        - name: seriesOrder
+          in: query
+          required: false
+          description: first оставляет первую книгу цикла.
+          schema:
+            type: string
+            enum:
+              - any
+              - first
+            default: any
+        - name: download
+          in: query
+          required: false
+          description: Разрешение автора на скачивание.
+          schema:
+            type: string
+            enum:
+              - any
+              - allowed
+              - friends
+              - forbidden
+            default: any
+        - name: read
+          in: query
+          required: false
+          description: hide скрывает finished. not_interested исключается всегда.
+          schema:
+            type: string
+            enum:
+              - show
+              - hide
+            default: show
+        - name: aiAssisted
+          in: query
+          required: false
+          description: Использование ИИ при создании произведения.
+          schema:
+            type: string
+            enum:
+              - any
+              - 'yes'
+              - 'no'
+            default: any
+        - name: publishedWithinDays
+          in: query
+          required: false
+          description: >-
+            Окно в днях относительно текущего времени. 0 — последние 24 часа. Не передавать или null — без ограничения.
+            Будущие даты не допускаются.
+          schema:
+            type: integer
+            minimum: 0
+            nullable: true
+            default: null
+        - name: updatedWithinDays
+          in: query
+          required: false
+          description: >-
+            Окно в днях относительно текущего времени. 0 — последние 24 часа. Не передавать или null — без ограничения.
+            Будущие даты не допускаются.
+          schema:
+            type: integer
+            minimum: 0
+            nullable: true
+            default: null
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BooksResponse'
+              examples:
+                twoGenres:
+                  summary: 'Два жанра, в процессе, бесплатно: book_001 и book_019'
+                  value:
+                    total: 2
+                    items:
+                      - id: book_019
+                        title: Тени кристального перевала
+                        authorIds:
+                          - author_07
+                        coverKey: book_019
+                        description: >-
+                          Пограничники охраняют перевал, через который проходят только сны. Но этой зимой пришли живые
+                          люди.
+                        genres:
+                          - Темное фэнтези
+                          - Альтернативная история
+                          - Боевая фантастика
+                        tags:
+                          - граница
+                          - магия
+                          - легенды
+                        formats:
+                          - ebook
+                        status: ongoing
+                        access: free
+                        priceRub: 0
+                        freeChapters: 6
+                        seriesId: null
+                        seriesOrder: null
+                        seriesStatus: standalone
+                        form: novel
+                        ageRating: 16+
+                        aiAssisted: false
+                        download: allowed
+                        publishedAt: '2026-08-11T11:00:00Z'
+                        updatedAt: '2026-10-22T09:00:00Z'
+                        stats:
+                          views: 77280
+                          likes: 571
+                          comments: 90
+                          libraryCount: 3957
+                          readingNow: 536
+                          finishedCount: 647
+                        trendingScore: 583
+                        textLength: 7856
+                        seriesTitle: null
+                        authorNames:
+                          - Семён Заречный
+                        libraryStatus: null
+                        userLiked: false
+                        userReaction: null
+                        isPurchased: false
+                        readingProgress: null
+                      - id: book_001
+                        title: Город под чёрным солнцем
+                        authorIds:
+                          - author_01
+                        coverKey: book_001
+                        description: >-
+                          В стране, где солнце почернело, дозорный находит дверь в город, которого не существует ни на
+                          одной карте.
+                        genres:
+                          - Темное фэнтези
+                          - Боевая фантастика
+                          - Альтернативная история
+                        tags:
+                          - выживание
+                          - магия
+                          - сильный герой
+                        formats:
+                          - ebook
+                        status: ongoing
+                        access: free
+                        priceRub: 0
+                        freeChapters: 6
+                        seriesId: null
+                        seriesOrder: null
+                        seriesStatus: standalone
+                        form: novel
+                        ageRating: 18+
+                        aiAssisted: false
+                        download: allowed
+                        publishedAt: '2026-09-15T11:00:00Z'
+                        updatedAt: '2026-10-21T09:00:00Z'
+                        stats:
+                          views: 8900
+                          likes: 87
+                          comments: 36
+                          libraryCount: 303
+                          readingNow: 114
+                          finishedCount: 113
+                        trendingScore: 857
+                        textLength: 7689
+                        seriesTitle: null
+                        authorNames:
+                          - Арсений Норд
+                        libraryStatus: null
+                        userLiked: false
+                        userReaction: null
+                        isPurchased: false
+                        readingProgress: null
+                    appliedFilters:
+                      search: ''
+                      genres:
+                        - Темное фэнтези
+                        - Боевая фантастика
+                      excludedGenres: []
+                      tags: []
+                      format: any
+                      sort: popularity
+                      status: ongoing
+                      form: any
+                      seriesStatus: any
+                      seriesOrder: any
+                      download: any
+                      access: free
+                      publishedWithinDays: null
+                      updatedWithinDays: null
+                      read: show
+                      aiAssisted: any
+                empty:
+                  summary: 'Жанр включён, его родитель исключён: успешный пустой ответ'
+                  value:
+                    total: 0
+                    items: []
+                    appliedFilters:
+                      search: ''
+                      genres:
+                        - Темное фэнтези
+                      excludedGenres:
+                        - Фэнтези
+                      tags: []
+                      format: any
+                      sort: popularity
+                      status: any
+                      form: any
+                      seriesStatus: any
+                      seriesOrder: any
+                      download: any
+                      access: any
+                      publishedWithinDays: null
+                      updatedWithinDays: null
+                      read: show
+                      aiAssisted: any
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /books/{bookId}:
+    get:
+      operationId: getBookById
+      tags:
+        - Каталог
+      summary: Получить карточку книги и оглавление
+      description: >-
+        Пользователь открывает книгу из результатов или библиотеки. getBookById(bookId) возвращает именно запрошенную
+        книгу, её авторов, условия доступа, статус произведения, аннотацию и оглавление без текста. libraryStatus и
+        readingProgress отражают сохранённое локальное состояние. GET не имеет тела запроса.
+      x-request-example:
+        method: GET
+        path: /books/book_001
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: Стабильный ID книги из мок-данных.
+            example: book_001
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookDetails'
+              examples:
+                book:
+                  summary: Город под чёрным солнцем; исходное состояние без статуса
+                  value:
+                    id: book_001
+                    title: Город под чёрным солнцем
+                    authorIds:
+                      - author_01
+                    coverKey: book_001
+                    description: >-
+                      В стране, где солнце почернело, дозорный находит дверь в город, которого не существует ни на одной
+                      карте.
+                    genres:
+                      - Темное фэнтези
+                      - Боевая фантастика
+                      - Альтернативная история
+                    tags:
+                      - выживание
+                      - магия
+                      - сильный герой
+                    formats:
+                      - ebook
+                    status: ongoing
+                    access: free
+                    priceRub: 0
+                    freeChapters: 6
+                    seriesId: null
+                    seriesOrder: null
+                    seriesStatus: standalone
+                    form: novel
+                    ageRating: 18+
+                    aiAssisted: false
+                    download: allowed
+                    publishedAt: '2026-09-15T11:00:00Z'
+                    updatedAt: '2026-10-21T09:00:00Z'
+                    stats:
+                      views: 8900
+                      likes: 87
+                      comments: 36
+                      libraryCount: 303
+                      readingNow: 114
+                      finishedCount: 113
+                    trendingScore: 857
+                    textLength: 7689
+                    seriesTitle: null
+                    authorNames:
+                      - Арсений Норд
+                    libraryStatus: null
+                    userLiked: false
+                    userReaction: null
+                    isPurchased: false
+                    readingProgress: null
+                    authors:
+                      - id: author_01
+                        name: Арсений Норд
+                    chapters:
+                      - id: book_001_ch_01
+                        bookId: book_001
+                        number: 1
+                        publishedAt: '2026-10-01T18:00:00Z'
+                        isFree: true
+                        title: Глава 1. Дверь на седьмой меже
+                        textLength: 1232
+                      - id: book_001_ch_02
+                        bookId: book_001
+                        number: 2
+                        publishedAt: '2026-10-03T18:00:00Z'
+                        isFree: true
+                        title: Глава 2. Улица без адресов
+                        textLength: 1269
+                      - id: book_001_ch_03
+                        bookId: book_001
+                        number: 3
+                        publishedAt: '2026-10-06T18:00:00Z'
+                        isFree: true
+                        title: Глава 3. Реестр украденных дней
+                        textLength: 1266
+                      - id: book_001_ch_04
+                        bookId: book_001
+                        number: 4
+                        publishedAt: '2026-10-09T18:00:00Z'
+                        isFree: true
+                        title: Глава 4. Мост медных часовых
+                        textLength: 1285
+                      - id: book_001_ch_05
+                        bookId: book_001
+                        number: 5
+                        publishedAt: '2026-10-12T18:00:00Z'
+                        isFree: true
+                        title: Глава 5. Сердце под площадью
+                        textLength: 1292
+                      - id: book_001_ch_06
+                        bookId: book_001
+                        number: 6
+                        publishedAt: '2026-10-17T18:00:00Z'
+                        isFree: true
+                        title: Глава 6. Первый настоящий рассвет
+                        textLength: 1345
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /me/library/{bookId}:
+    put:
+      operationId: setLibraryStatus
+      tags:
+        - Библиотека
+      summary: Установить или удалить статус книги в библиотеке
+      description: >-
+        Пользователь открывает «В библиотеку» и выбирает статус в модальном окне. Тело {status} передаётся в
+        setLibraryStatus(bookId, body.status). null удаляет статус без удаления прогресса. Повторный PUT заменяет
+        значение по ID, дублей не создаёт. not_interested сохраняется на соответствующей полке и скрывает книгу из
+        дальнейшей выдачи. Существующий учебный профиль не требует HTTP-авторизации.
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: Стабильный ID книги из мок-данных.
+            example: book_001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryStatusRequest'
+            examples:
+              reading:
+                summary: Читаю
+                value:
+                  status: reading
+              planned:
+                summary: Прочту позже
+                value:
+                  status: planned
+              finished:
+                summary: Прочитано
+                value:
+                  status: finished
+              not_interested:
+                summary: Не интересно
+                value:
+                  status: not_interested
+              remove:
+                summary: Удалить статус
+                value:
+                  status: null
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryStatusResponse'
+              examples:
+                reading:
+                  summary: Статус сохранён
+                  value:
+                    bookId: book_001
+                    status: reading
+                remove:
+                  summary: Статус удалён
+                  value:
+                    bookId: book_001
+                    status: null
+        '400':
+          $ref: '#/components/responses/InvalidStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /books/{bookId}/chapters/{chapterId}:
+    get:
+      operationId: getChapter
+      tags:
+        - Чтение
+      summary: Получить текст доступной главы
+      description: >-
+        Пользователь нажимает «ЧИТАТЬ», открывает оглавление или перелистывает к следующей главе. getChapter(bookId,
+        chapterId) проверяет принадлежность главы книге и доступ. Бесплатные главы доступны без покупки. Для платной
+        главы без права доступа — 403 без текста. Сохранённое purchasedBookIds подтверждает право доступа; покупку
+        приложение не реализует. Читалка преобразует 403 в прежний экран ограничения, используя только метаданные из
+        оглавления. GET не имеет тела запроса.
+      x-request-example:
+        method: GET
+        path: /books/book_001/chapters/book_001_ch_01
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: Стабильный ID книги из мок-данных.
+            example: book_001
+        - name: chapterId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: ID главы, принадлежащей указанной книге.
+            example: book_001_ch_01
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterContent'
+              examples:
+                firstChapter:
+                  summary: Полный текст первой бесплатной главы из мок-данных
+                  value:
+                    id: book_001_ch_01
+                    bookId: book_001
+                    number: 1
+                    publishedAt: '2026-10-01T18:00:00Z'
+                    isFree: true
+                    title: Глава 1. Дверь на седьмой меже
+                    text: >-
+                      На седьмой меже Радан нашёл дверь, прислонённую к ветру. За нею не было ни стены, ни дома: чёрное
+                      поле тянулось до погасшего горизонта. Дозорный обошёл створку и увидел с обратной стороны
+                      собственные следы, хотя ещё не успел там пройти.
+
+
+                      В журнале караула полагалось писать только о разбойниках и повреждённых сигнальных столбах. Радан
+                      вывел слово «дверь», зачеркнул его и проверил компас. Стрелка стояла вертикально, указывая на
+                      чёрное солнце, которое не грело страну уже девять лет.
+
+
+                      Из замочной скважины выпала медная стружка. Следом показались пальцы девушки в рабочей перчатке.
+                      Она попросила придержать петлю, будто дозорный каждый день помогал людям выходить из пустоты. За
+                      её плечом загорелась улица с трамвайными проводами.
+
+
+                      Девушка назвалась Мирой и сразу заметила караульный жетон. Такие жетоны, сказала она, собирают
+                      городские счётчики. Когда приходит проверка, лучше не отвечать на своё имя. Радан хотел спросить о
+                      городе, но по ту сторону уже звякнули металлические ноги.
+
+
+                      Мира сорвала с его груди жетон и бросила в придорожную канаву. Вспыхнул синий огонь, и стальной
+                      зверь прыгнул следом за блеском. Дозорный успел нырнуть в дверь. Снаружи остались поле и
+                      караульная тропа; внутри шёл дождь, пахнущий горячим железом.
+                    requiresPayment: false
+                    titleOfBook: Город под чёрным солнцем
+        '403':
+          $ref: '#/components/responses/PaymentRequired'
+        '404':
+          $ref: '#/components/responses/ChapterNotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /me/reading-progress/{bookId}:
+    put:
+      operationId: saveReadingProgress
+      tags:
+        - Чтение
+      summary: Сохранить главу и позицию чтения
+      description: >-
+        Пользователь прокручивает или перелистывает текст. Читалка с задержкой 500 мс и при уходе вызывает
+        saveReadingProgress(bookId, body.chapterId, body.percent). percent — положение внутри главы, 0–100 включительно,
+        дробное значение допустимо. Сервис вычисляет bookPercent всей книги и обновляет ISO-даты. Сохранения одной книги
+        выполняются последовательно. Статус отсутствует или planned — становится reading; finished/not_interested
+        сохраняются. После перезапуска позиция доступна в BookDetails.readingProgress; шестая HTTP-операция для этого не
+        нужна. Повтор не создаёт новых записей.
+      parameters:
+        - name: bookId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: Стабильный ID книги из мок-данных.
+            example: book_001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadingProgressRequest'
+            examples:
+              position:
+                summary: 60% второй главы; около 26% всей книги
+                value:
+                  chapterId: book_001_ch_02
+                  percent: 60
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadingProgress'
+              examples:
+                saved:
+                  summary: Позиция и даты фактического сохранения в мок-API
+                  value:
+                    bookId: book_001
+                    chapterId: book_001_ch_02
+                    percent: 60
+                    lastReadAt: '2026-11-15T04:16:41.904Z'
+                    updatedAt: '2026-11-15T04:16:41.904Z'
+                    bookPercent: 26
+        '400':
+          $ref: '#/components/responses/InvalidProgress'
+        '403':
+          $ref: '#/components/responses/PaymentRequired'
+        '404':
+          $ref: '#/components/responses/ChapterNotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  schemas:
+    AuthorSummary:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          example: author_01
+        name:
+          type: string
+          example: Арсений Норд
+    ChapterSummary:
+      type: object
+      required:
+        - id
+        - bookId
+        - number
+        - title
+        - publishedAt
+        - isFree
+        - textLength
+      properties:
+        id:
+          type: string
+          description: ID главы, принадлежащей указанной книге.
+          example: book_001_ch_02
+        bookId:
+          type: string
+          description: Стабильный ID книги из мок-данных.
+          example: book_001
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        isFree:
+          type: boolean
+        textLength:
+          type: integer
+          minimum: 0
+          description: Число UTF-16 единиц текста; текст в оглавление не включается.
+    ReadingProgress:
+      type: object
+      required:
+        - bookId
+        - chapterId
+        - percent
+        - bookPercent
+        - lastReadAt
+        - updatedAt
+      properties:
+        bookId:
+          type: string
+          description: Стабильный ID книги из мок-данных.
+          example: book_001
+        chapterId:
+          type: string
+          description: ID главы, принадлежащей указанной книге.
+          example: book_001_ch_02
+          nullable: true
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Позиция внутри chapterId. Это не процент всей книги.
+        bookPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Процент всей книги с учётом длины глав; вычисляется сервисом.
+        lastReadAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+      nullable: true
+      description: В карточке null означает отсутствие сохранения. В успешном PUT chapterId и обе даты заполнены.
+    BookSummary:
+      type: object
+      required:
+        - id
+        - title
+        - authorIds
+        - authorNames
+        - coverKey
+        - description
+        - genres
+        - tags
+        - formats
+        - status
+        - access
+        - priceRub
+        - freeChapters
+        - seriesId
+        - seriesTitle
+        - seriesOrder
+        - seriesStatus
+        - form
+        - ageRating
+        - aiAssisted
+        - download
+        - publishedAt
+        - updatedAt
+        - stats
+        - trendingScore
+        - textLength
+        - libraryStatus
+        - userLiked
+        - userReaction
+        - isPurchased
+        - readingProgress
+      properties:
+        id:
+          type: string
+          description: Стабильный ID книги из мок-данных.
+          example: book_001
+        title:
+          type: string
+        authorIds:
+          type: array
+          items:
+            type: string
+        authorNames:
+          type: array
+          items:
+            type: string
+        coverKey:
+          type: string
+          description: Ключ локального изображения.
+        description:
+          type: string
+          description: Аннотация.
+        genres:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        formats:
+          type: array
+          items:
+            type: string
+            enum:
+              - ebook
+              - audio
+        status:
+          type: string
+          enum:
+            - ongoing
+            - completed
+        access:
+          type: string
+          enum:
+            - free
+            - paid
+            - series_subscription
+        priceRub:
+          type: integer
+          minimum: 0
+        freeChapters:
+          type: integer
+          minimum: 0
+        seriesId:
+          type: string
+          nullable: true
+        seriesTitle:
+          type: string
+          nullable: true
+        seriesOrder:
+          type: integer
+          minimum: 1
+          nullable: true
+        seriesStatus:
+          type: string
+          enum:
+            - standalone
+            - completed
+            - ongoing
+        form:
+          type: string
+          enum:
+            - novel
+            - novella
+            - story
+            - collection
+        ageRating:
+          type: string
+        aiAssisted:
+          type: boolean
+        download:
+          type: string
+          enum:
+            - allowed
+            - friends
+            - forbidden
+        publishedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        stats:
+          type: object
+          required:
+            - views
+            - likes
+            - comments
+            - libraryCount
+            - readingNow
+            - finishedCount
+          properties:
+            views:
+              type: integer
+              minimum: 0
+            likes:
+              type: integer
+              minimum: 0
+            comments:
+              type: integer
+              minimum: 0
+            libraryCount:
+              type: integer
+              minimum: 0
+            readingNow:
+              type: integer
+              minimum: 0
+            finishedCount:
+              type: integer
+              minimum: 0
+        trendingScore:
+          type: integer
+          minimum: 0
+        textLength:
+          type: integer
+          minimum: 0
+        libraryStatus:
+          type: string
+          nullable: true
+          enum:
+            - reading
+            - planned
+            - finished
+            - not_interested
+            - null
+          description: null удаляет статус с полки; прогресс сохраняется.
+        userLiked:
+          type: boolean
+        userReaction:
+          type: string
+          nullable: true
+        isPurchased:
+          type: boolean
+        readingProgress:
+          $ref: '#/components/schemas/ReadingProgress'
+    BookDetails:
+      allOf:
+        - $ref: '#/components/schemas/BookSummary'
+        - type: object
+          required:
+            - authors
+            - chapters
+          properties:
+            authors:
+              type: array
+              items:
+                $ref: '#/components/schemas/AuthorSummary'
+            chapters:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChapterSummary'
+      description: >-
+        Карточка и оглавление без текстов глав; также возвращает libraryStatus и readingProgress для восстановления
+        клиента.
+    AppliedFilters:
+      type: object
+      required:
+        - search
+        - genres
+        - excludedGenres
+        - tags
+        - format
+        - status
+        - access
+        - sort
+        - form
+        - seriesStatus
+        - seriesOrder
+        - download
+        - read
+        - aiAssisted
+        - publishedWithinDays
+        - updatedWithinDays
+      properties:
+        search:
+          type: string
+          description: Текстовый запрос, применённый вместе с остальными фильтрами.
+        genres:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        excludedGenres:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        format:
+          type: string
+          enum:
+            - any
+            - ebook
+            - audio
+          default: any
+        status:
+          type: string
+          enum:
+            - any
+            - ongoing
+            - completed
+          default: any
+        access:
+          type: string
+          enum:
+            - any
+            - paid
+            - free
+          default: any
+        sort:
+          type: string
+          enum:
+            - popularity
+            - newest
+            - likes
+            - views
+            - comments
+            - trending
+          default: popularity
+        form:
+          type: string
+          enum:
+            - any
+            - novel
+            - novella
+            - story
+          default: any
+        seriesStatus:
+          type: string
+          enum:
+            - any
+            - standalone
+            - completed
+            - ongoing
+          default: any
+        seriesOrder:
+          type: string
+          enum:
+            - any
+            - first
+          default: any
+        download:
+          type: string
+          enum:
+            - any
+            - allowed
+            - friends
+            - forbidden
+          default: any
+        read:
+          type: string
+          enum:
+            - show
+            - hide
+          default: show
+        aiAssisted:
+          type: string
+          enum:
+            - any
+            - 'yes'
+            - 'no'
+          default: any
+        publishedWithinDays:
+          type: integer
+          minimum: 0
+          nullable: true
+          default: null
+        updatedWithinDays:
+          type: integer
+          minimum: 0
+          nullable: true
+          default: null
+    BooksResponse:
+      type: object
+      required:
+        - total
+        - items
+        - appliedFilters
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookSummary'
+        appliedFilters:
+          $ref: '#/components/schemas/AppliedFilters'
+    LibraryStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          nullable: true
+          enum:
+            - reading
+            - planned
+            - finished
+            - not_interested
+            - null
+          description: null удаляет статус с полки; прогресс сохраняется.
+      additionalProperties: false
+    LibraryStatusResponse:
+      type: object
+      required:
+        - bookId
+        - status
+      properties:
+        bookId:
+          type: string
+          description: Стабильный ID книги из мок-данных.
+          example: book_001
+        status:
+          type: string
+          nullable: true
+          enum:
+            - reading
+            - planned
+            - finished
+            - not_interested
+            - null
+          description: null удаляет статус с полки; прогресс сохраняется.
+    ChapterContent:
+      type: object
+      required:
+        - id
+        - bookId
+        - number
+        - title
+        - publishedAt
+        - isFree
+        - text
+        - requiresPayment
+        - titleOfBook
+      properties:
+        id:
+          type: string
+          description: ID главы, принадлежащей указанной книге.
+          example: book_001_ch_02
+        bookId:
+          type: string
+          description: Стабильный ID книги из мок-данных.
+          example: book_001
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        isFree:
+          type: boolean
+        text:
+          type: string
+          description: Полный текст главы, абзацы разделены двумя переводами строки.
+        requiresPayment:
+          type: boolean
+          enum:
+            - false
+          description: Успешный ответ всегда доступен. Иначе возвращается 403 без ChapterContent.
+        titleOfBook:
+          type: string
+    ReadingProgressRequest:
+      type: object
+      required:
+        - chapterId
+        - percent
+      properties:
+        chapterId:
+          type: string
+          description: ID главы, принадлежащей указанной книге.
+          example: book_001_ch_02
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+      additionalProperties: false
+    ErrorResponse:
+      type: object
+      required:
+        - status
+        - code
+        - message
+      properties:
+        status:
+          type: integer
+          enum:
+            - 400
+            - 403
+            - 404
+            - 503
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - payment_required
+            - not_found
+            - server
+        message:
+          type: string
+      additionalProperties: false
+      description: JSON-представление MockApiError.toJSON(). Отсутствие сети — отдельная клиентская ошибка, не HTTP-ответ.
+  responses:
+    InvalidRequest:
+      description: Некорректные типы или значения фильтров.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: Некорректные типы или значения фильтров.
+              value:
+                status: 400
+                code: invalid_request
+                message: Недопустимое значение format
+    InvalidStatus:
+      description: Недопустимый или отсутствующий status.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: Недопустимый или отсутствующий status.
+              value:
+                status: 400
+                code: invalid_request
+                message: Недопустимый статус
+    InvalidProgress:
+      description: percent не является конечным числом в диапазоне 0–100.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: percent не является конечным числом в диапазоне 0–100.
+              value:
+                status: 400
+                code: invalid_request
+                message: Прогресс должен быть от 0 до 100
+    NotFound:
+      description: Книга не найдена.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: Книга не найдена.
+              value:
+                status: 404
+                code: not_found
+                message: Книга не найдена
+    ChapterNotFound:
+      description: Книга или глава не найдена; chapterId другой книги также даёт 404.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            book:
+              summary: Неизвестный bookId
+              value:
+                status: 404
+                code: not_found
+                message: Книга не найдена
+            chapter:
+              summary: Неизвестный либо чужой chapterId
+              value:
+                status: 404
+                code: not_found
+                message: Глава не найдена
+    PaymentRequired:
+      description: 'Нет доступа: например, book_002/book_002_ch_03 без покупки. Ответ не содержит текста.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: 'Нет доступа: например, book_002/book_002_ch_03 без покупки. Ответ не содержит текста.'
+              value:
+                status: 403
+                code: payment_required
+                message: Платная глава недоступна
+    Unavailable:
+      description: Временный сбой. mockApiControl.failNextRequest() отклоняет запрос до изменения состояния; повтор разрешён.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            error:
+              summary: >-
+                Временный сбой. mockApiControl.failNextRequest() отклоняет запрос до изменения состояния; повтор
+                разрешён.
+              value:
+                status: 503
+                code: server
+                message: Временная ошибка сервера. Повторите попытку.

@@ -75,6 +75,7 @@ export default function Icon({ name, size = 24, color = colors.secondary }) {
     cloudCheck: 'M12 18H6C-1 18 0 8 6 8 6 0 19 1 19 9c5-1 6 7 2 8m-8 4 3 3 6-7',
     reading: 'M5 2h14v20H5ZM9 2v8l3-2 3 2V2',
     clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 5v7h6',
+    lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z',
     doubleCheck: 'm2 12 5 5L18 5M9 14l3 3L23 5',
     ruble: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM10 19V6h4c5 0 5 7 0 7H8m0 3h8',
     eyeOff: 'M2 12c6-9 14-9 20 0-6 9-14 9-20 0ZM8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM3 22 22 2',

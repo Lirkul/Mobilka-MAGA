@@ -64,9 +64,9 @@ test('offline сохраняется после рестарта, retry не д�
   assert.ok((await getBooks()).total > 0);
 });
 
-test('подбор без условий не пуст и независим от текстового поиска', async () => {
+test('текст можно совместить с подбором, а отдельный поиск сохраняет авторов и посты', async () => {
   assert.equal((await getBooks()).total, 19);
-  assert.equal((await getBooks({ search: 'нет такой книги' })).total, 19);
+  assert.equal((await getBooks({ search: 'нет такой книги' })).total, 0);
   assert.equal((await searchAll('нет такой книги')).books.length, 0);
   await getBooks({ genres: ['Темное фэнтези', 'Боевая фантастика'], access: 'free', status: 'ongoing' });
   assert.ok((await searchAll('киберпанк')).books.length > 0);

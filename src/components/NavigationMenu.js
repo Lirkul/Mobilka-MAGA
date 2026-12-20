@@ -6,7 +6,6 @@ import Icon from './Icon';
 import DrawerShell from './DrawerShell';
 import MenuRow from './MenuRow';
 import MenuNotice from './MenuNotice';
-import SearchPanel from './SearchPanel';
 import { colors } from '../theme';
 
 /** @type {Array<[string, string, Record<string, string> | null]>} */
@@ -21,20 +20,16 @@ export default function NavigationMenu({ visible, onClose }) {
   const [booksOpen, setBooksOpen] = useState(false);
   const [communityOpen, setCommunityOpen] = useState(false);
   const [notice, setNotice] = useState(null);
-  const [searchMode, setSearchMode] = useState(null);
   function navigate(path) { close(); router.navigate(path); }
   function catalog(filters) { navigate({ pathname: '/results', params: { mode: 'discover', filters: JSON.stringify(filters) } }); }
-  function openSearch(mode) { setSearchMode(mode); }
-  function close() { setNotice(null); setSearchMode(null); onClose(); }
+  function close() { setNotice(null); onClose(); }
   function openSection(label) {
-    if (label === 'Расширенный поиск') return openSearch('search');
-    if (label === 'Полный список жанров') return openSearch('genres');
+    if (label === 'Расширенный поиск' || label === 'Полный список жанров') return navigate('/search');
     if (label === 'Рекомендуемые') return navigate({ pathname: '/', params: { tab: 'preferences' } });
     setNotice({ title: label, description: 'Этот раздел ещё не реализован. Сейчас доступны каталог книг, поиск, библиотека, чтение и настройки.' });
   }
-  const searchPanel = searchMode && <SearchPanel key={searchMode} embedded visible initialPickerKey={searchMode === 'genres' ? 'genres' : null} onClose={close} onSearch={(q) => { close(); router.navigate({ pathname: '/results', params: { mode: 'search', q } }); }} onDiscover={(filters) => { close(); router.navigate({ pathname: '/results', params: { mode: 'discover', filters: JSON.stringify(filters) } }); }} />;
   return (
-    <DrawerShell visible={visible} onClose={close} overlayContent={searchPanel}>
+    <DrawerShell visible={visible} onClose={close}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {notice ? <MenuNotice {...notice} onBack={() => setNotice(null)} /> : <>
           <Pressable accessibilityRole="button" accessibilityLabel="Главная" onPress={() => navigate('/')} style={styles.heading}>

@@ -1,4 +1,4 @@
-import { defaultFilters, filterOptions } from './filterOptions';
+import { defaultFilters, filterOptions } from './filterOptions.js';
 
 const choices = (items) => items.map((label) => ({ value: label, label }));
 
