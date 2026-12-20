@@ -62,11 +62,11 @@ async function main() {
     const { books } = await import('../src/data/books.js');
     await expect(page.locator('[data-testid^="book-result-"]:visible')).toHaveCount(books.filter((book) => book.formats.includes('audio') && book.id !== 'book_012').length);
     await left(); await button('Книги').click(); await button('Полный список жанров').click();
+    await expect(heading('Поиск и подбор')).toBeVisible();
+    await button('Раскрыть «Фэнтези»').click();
     await expect(page.getByRole('checkbox', { name: 'Темное фэнтези', exact: true })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /эрот/i })).toHaveCount(0);
-    await button('ОТМЕНА').click();
-    await expect(button('Искать книги, авторов и посты')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await button('Назад').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await left(); await button('Рекомендуемые').click();
     await expect(page.getByRole('tab', { name: 'Предпочтения', exact: true })).toHaveAttribute('aria-selected', 'true');

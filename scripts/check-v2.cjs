@@ -215,8 +215,20 @@ async function main() {
     await screenshot('reader-settings');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    console.log('CHECK E: chapter access and purchase terms');
+    await visit('/book/book_002');
+    await expect(page.getByText('Бесплатные главы: 2 из 6', { exact: true })).toBeVisible();
+    await expect(page.getByText('Полный доступ к книге: 169 ₽', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Оглавление · 6 глав/ }).click();
+    await page.getByText('Закрыта', { exact: true }).first().click();
+    await expect(page.getByRole('heading', { name: 'Условия покупки', exact: true })).toBeVisible();
+    await button('Читать бесплатный фрагмент').click();
+    await expect(page.getByTestId('reader-scroll')).toBeVisible();
+    await visit('/book/book_003');
+    await expect(page.getByText('Полный доступ по подписке на цикл «Пепельные врата» · 199 ₽', { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
-    console.log('PASS A/B/C/D: persistent shelves/progress/settings after F5; simplified settings; offline/local reading/retry; AND/search; loading and empty recovery; author tabs/subscription/note/blog/art; reader settings; no browser errors.');
+    console.log('PASS A/B/C/D/E: persistent shelves/progress/settings after F5; offline/local reading/retry; AND/search; loading and empty recovery; author tabs; reader settings; chapter access; no browser errors.');
   } catch (error) {
     await screenshot('failure').catch(() => {});
     console.error('Browser errors:', errors);

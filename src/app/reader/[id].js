@@ -89,6 +89,7 @@ function useProgressWriter(bookId) {
   const lastRequest = useRef(Promise.resolve());
   const lastQueued = useRef(null);
   const mounted = useRef(true);
+  const focused = useRef(true);
   const [saveError, setSaveError] = useState('');
 
   const flush = useCallback(() => {
@@ -110,6 +111,7 @@ function useProgressWriter(bookId) {
   }, [bookId]);
 
   const record = useCallback((chapterId, percent) => {
+    if (!focused.current) return;
     if (latest.current?.chapterId === chapterId && latest.current?.percent === percent) return;
     latest.current = { chapterId, percent };
     clearTimeout(timer.current);
@@ -124,8 +126,13 @@ function useProgressWriter(bookId) {
     };
   }, [flush]);
 
-  useFocusEffect(useCallback(() => () => {
-    void flush().catch(() => {});
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => {
+      // A scroll event queued during navigation can report a reset offset after blur.
+      focused.current = false;
+      void flush().catch(() => {});
+    };
   }, [flush]));
 
   return { record, flush, saveError };
